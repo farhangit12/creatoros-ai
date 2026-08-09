@@ -27,3 +27,47 @@ All notable changes to this project will be documented here.
 ## Status
 
 ✅ Sprint 1 Completed
+
+---
+
+# Phase 1B (Database + Authentication Foundation)
+
+## Added
+
+- Prisma schema: `User`, `Session`, `Account`, `Verification` (Better-Auth core tables), `AuditLog`
+  (minimal, auth-events only)
+- Prisma client configured with `@prisma/adapter-neon` (Prisma 7 requires a driver adapter)
+- Better-Auth server instance (`lib/auth/auth.ts`) — email/password signup/login/logout, 7-day
+  sessions, secure cookies in production, audit-log hooks
+- Better-Auth React client (`lib/auth/client.ts`)
+- `app/api/auth/[...all]/route.ts` — Better-Auth route handler
+- `lib/auth/session.ts` — `requireSession()` protected-route authorization boundary
+- `proxy.ts` — optimistic cookie-based route protection (Next.js 16 Proxy convention)
+- `lib/audit/log.ts` — AuditLog write helper
+- `lib/env.ts` — Zod-validated required environment configuration
+- `.env.example` — documents `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (names only)
+- Vitest + React Testing Library configured (`vitest.config.ts`, `vitest.setup.ts`)
+- Playwright configured (`playwright.config.ts`), no specs yet
+- Tests: env validation, audit log helper, session helper, protected-route (proxy) boundary — all
+  passing against mocks, no live database required
+- Auth integration test suite (signup/login/logout against real Postgres) — written, unverified,
+  auto-skips without a real `DATABASE_URL`
+
+## Fixed
+
+- `.gitignore`'s `.env*` pattern was also hiding `.env.example` from git; added `!.env.example`
+  exception so the example file can actually be committed
+
+## Known gaps / not yet done
+
+- No real Neon `DATABASE_URL` configured in this environment — initial migration not created or
+  applied; auth integration tests unverified pending this
+- No Dashboard or other product-module UI (out of scope for this phase)
+- `npm audit`'s 3 pre-existing high-severity findings (in `next`'s bundled/optional deps, unrelated
+  to this phase's work) remain unresolved, tracked separately
+
+## Status
+
+🚧 Phase 1B: database schema, Better-Auth wiring, route protection, and tests complete and verified
+(lint/typecheck/build/unit tests all pass); migration + DB-backed integration verification pending a
+real Neon connection string.

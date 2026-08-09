@@ -51,3 +51,54 @@ Testing
 Git Commit
 ↓
 Deployment
+
+---
+
+## Phase 1B — Database & Authentication Foundation
+
+Per `Documentation/TECHNICAL_BLUEPRINT.md` and `Documentation/ADR-0001-phase1-architecture.md`.
+No product module UI (Dashboard, etc.) yet — this phase is database + auth plumbing only.
+
+### Database (Prisma + Neon Postgres)
+
+- `prisma/schema.prisma` — `User`, `Session`, `Account`, `Verification` (Better-Auth's required
+  core tables, fields sourced directly from the installed `better-auth` package, not invented) plus
+  `AuditLog` (justified by the blueprint's explicit "Audit logs" security requirement, scoped to
+  auth events only). Workspace/Membership deliberately deferred — not required by pure
+  authentication, would pull in Better-Auth's organization plugin (Team/Invitation/Role tables not
+  named in the blueprint) if enabled prematurely.
+- `prisma.config.ts` — Prisma 7's config-driven datasource (`DATABASE_URL` from env, not embedded
+  in `schema.prisma`).
+- `lib/db/client.ts` — Prisma singleton. Prisma 7 requires a driver adapter (no more bare
+  connection-string construction); uses `@prisma/adapter-neon` (Neon's own adapter, WebSocket-based,
+  matches the serverless rationale for choosing Neon in ADR-0001).
+- Migration not yet created/applied — requires a real Neon `DATABASE_URL`, not yet available in this
+  environment.
+
+### Auth (Better-Auth)
+
+- `lib/auth/auth.ts` — server instance: Prisma adapter, email/password provider, 7-day sessions,
+  secure cookies in production, `databaseHooks` writing `AuditLog` rows on signup/login/logout.
+- `lib/auth/client.ts` — React client (`better-auth/react`).
+- `lib/auth/session.ts` — `requireSession()` server-side authorization boundary (redirects to
+  `/login` when no valid session), for use by future protected pages/layouts.
+- `app/api/auth/[...all]/route.ts` — mounts Better-Auth's handler.
+- `lib/audit/log.ts` — `AuditLog` write helper, used by the auth hooks.
+- `lib/env.ts` — Zod-validated required environment configuration (`DATABASE_URL`,
+  `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`); throws immediately on misconfiguration.
+
+### Route protection
+
+- `proxy.ts` (root) — Next.js 16's Proxy convention (renamed from Middleware). Edge/optimistic
+  cookie-presence check only, default-protect/explicit-allow (`/`, `/login`, `/signup`,
+  `/api/auth/*` are public); real enforcement is `requireSession()` at the page/layout level.
+
+### Testing
+
+- `vitest.config.ts` / `vitest.setup.ts` — jsdom environment, React plugin, `@testing-library/jest-dom`.
+- `playwright.config.ts` — E2E skeleton, no specs yet (no UI to test against).
+- Unit tests (mocked, no live DB): `lib/env.test.ts`, `lib/audit/log.test.ts`,
+  `lib/auth/session.test.ts`, `proxy.test.ts` (protected-route boundary).
+- `lib/auth/auth.integration.test.ts` — real signup/login/logout flow against Prisma + Postgres.
+  Written against Better-Auth's documented server API, but **unverified** — auto-skips until
+  `DATABASE_URL` points at a real, migrated database.
