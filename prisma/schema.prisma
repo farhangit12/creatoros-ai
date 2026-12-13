@@ -26,13 +26,22 @@ model User {
   auditLogs AuditLog[]
 
   // CreatorOS domain
-  projects      Project[]
-  memoryItems   MemoryItem[]
-  conversations Conversation[]
-  scripts       Script[]
-  thumbnails    Thumbnail[]
-  contentItems  ContentItem[]
-  creditUsage   CreditUsage?
+  projects         Project[]
+  memoryItems      MemoryItem[]
+  conversations    Conversation[]
+  scripts          Script[]
+  thumbnails       Thumbnail[]
+  contentItems     ContentItem[]
+  creditUsage      CreditUsage?
+  profile          Profile?
+  folders          Folder[]
+  files            File[]
+  imageAssets      ImageAsset[]
+  videoAssets      VideoAsset[]
+  templates        Template[]
+  workflows        Workflow[]
+  analyticsRecords AnalyticsRecord[]
+  notifications    Notification[]
 
   @@map("user")
 }
@@ -141,9 +150,12 @@ model Project {
   status      ProjectStatus @default(active)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
+  deletedAt   DateTime?
 
-  scripts    Script[]
-  thumbnails Thumbnail[]
+  scripts     Script[]
+  thumbnails  Thumbnail[]
+  imageAssets ImageAsset[]
+  videoAssets VideoAsset[]
 
   @@index([userId])
   @@map("project")
@@ -159,6 +171,7 @@ model MemoryItem {
   pinned    Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  deletedAt DateTime?
 
   @@index([userId])
   @@index([userId, category])
@@ -174,6 +187,7 @@ model Conversation {
   messages  Message[]
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
 
   @@index([userId])
   @@map("conversation")
@@ -205,6 +219,7 @@ model Script {
   body      String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  deletedAt DateTime?
 
   @@index([userId])
   @@index([projectId])
@@ -223,6 +238,7 @@ model Thumbnail {
   imageUrl  String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  deletedAt DateTime?
 
   @@index([userId])
   @@index([projectId])
@@ -240,6 +256,7 @@ model ContentItem {
   scheduledFor DateTime?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime?
 
   @@index([userId])
   @@index([userId, scheduledFor])
@@ -257,4 +274,203 @@ model CreditUsage {
   updatedAt DateTime  @updatedAt
 
   @@map("credit_usage")
+}
+
+// ---------------------------------------------------------------------------
+// Phase-2 modules. Same ownership rule (userId + index). Binaries live in
+// object storage; the DB stores metadata only (blueprint). Content models carry
+// deletedAt for soft delete (Rule 0).
+// ---------------------------------------------------------------------------
+
+enum AssetStatus {
+  pending
+  processing
+  ready
+  failed
+}
+
+enum WorkflowRunStatus {
+  pending
+  running
+  succeeded
+  failed
+}
+
+enum NotificationType {
+  info
+  success
+  warning
+  error
+  system
+}
+
+model Profile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName String?
+  bio         String?
+  avatarUrl   String?
+  theme       String   @default("system")
+  locale      String   @default("en")
+  aiModel     String   @default("creatoros-pro")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("profile")
+}
+
+model Folder {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  parentId  String?
+  parent    Folder?   @relation("FolderChildren", fields: [parentId], references: [id], onDelete: SetNull)
+  children  Folder[]  @relation("FolderChildren")
+  files     File[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([userId])
+  @@index([userId, parentId])
+  @@map("folder")
+}
+
+model File {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folderId   String?
+  folder     Folder?   @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  name       String
+  mimeType   String
+  size       Int
+  storageKey String
+  url        String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+
+  @@index([userId])
+  @@index([folderId])
+  @@map("file")
+}
+
+model ImageAsset {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId String?
+  project   Project?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  prompt    String
+  style     String?
+  url       String?
+  status    AssetStatus @default(pending)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  deletedAt DateTime?
+
+  @@index([userId])
+  @@index([projectId])
+  @@map("image_asset")
+}
+
+model VideoAsset {
+  id          String      @id @default(cuid())
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId   String?
+  project     Project?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  prompt      String
+  url         String?
+  durationSec Int?
+  status      AssetStatus @default(pending)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  deletedAt   DateTime?
+
+  @@index([userId])
+  @@index([projectId])
+  @@map("video_asset")
+}
+
+model Template {
+  id          String    @id @default(cuid())
+  userId      String?
+  user        User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  category    String
+  description String?
+  body        String
+  isSystem    Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  @@index([userId])
+  @@index([category])
+  @@map("template")
+}
+
+model Workflow {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  trigger     String        @default("manual")
+  config      Json
+  enabled     Boolean       @default(false)
+  runs        WorkflowRun[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  deletedAt   DateTime?
+
+  @@index([userId])
+  @@map("workflow")
+}
+
+model WorkflowRun {
+  id         String            @id @default(cuid())
+  workflowId String
+  workflow   Workflow          @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  status     WorkflowRunStatus @default(pending)
+  startedAt  DateTime          @default(now())
+  finishedAt DateTime?
+  output     String?
+
+  @@index([workflowId])
+  @@map("workflow_run")
+}
+
+model AnalyticsRecord {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  metric    String
+  value     Int       @default(0)
+  date      DateTime
+  platform  Platform?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([userId, metric, date])
+  @@map("analytics_record")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType @default(info)
+  title     String
+  body      String?
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  @@index([userId])
+  @@index([userId, read])
+  @@map("notification")
 }

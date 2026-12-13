@@ -43,11 +43,11 @@ describe("chat validation (Rule 7)", () => {
 });
 
 describe("chat data — message ownership via conversation (Rule 6)", () => {
-  it("getConversation scopes by id AND userId", async () => {
+  it("getConversation scopes by id AND userId, excluding deleted", async () => {
     conversation.findFirst.mockResolvedValue(null);
     await data.getConversation("user_1", "c_1");
     expect(conversation.findFirst).toHaveBeenCalledWith({
-      where: { id: "c_1", userId: "user_1" },
+      where: { id: "c_1", userId: "user_1", deletedAt: null },
     });
   });
 

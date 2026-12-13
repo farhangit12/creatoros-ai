@@ -70,3 +70,14 @@ export async function updateScriptAction(
   if (!script) return fail("Not found");
   return ok(script);
 }
+
+export async function deleteScriptAction(
+  id: string,
+): Promise<ActionResult<{ id: string }>> {
+  const userId = await currentUserId();
+  if (!userId) return fail("Unauthorized");
+
+  const deleted = await data.softDeleteScript(userId, id);
+  if (!deleted) return fail("Not found");
+  return ok({ id });
+}

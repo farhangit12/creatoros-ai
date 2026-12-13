@@ -6,6 +6,7 @@ export {
   listMemoryAction,
   getMemoryAction,
   updateMemoryAction,
+  deleteMemoryAction,
 } from "./actions";
 
 export {

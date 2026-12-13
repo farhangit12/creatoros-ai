@@ -64,6 +64,17 @@ export async function updateConversationAction(
   return ok(conversation);
 }
 
+export async function deleteConversationAction(
+  id: string,
+): Promise<ActionResult<{ id: string }>> {
+  const userId = await currentUserId();
+  if (!userId) return fail("Unauthorized");
+
+  const deleted = await data.softDeleteConversation(userId, id);
+  if (!deleted) return fail("Not found");
+  return ok({ id });
+}
+
 export async function addMessageAction(
   conversationId: string,
   input: unknown,

@@ -69,3 +69,14 @@ export async function updateThumbnailAction(
   if (!thumbnail) return fail("Not found");
   return ok(thumbnail);
 }
+
+export async function deleteThumbnailAction(
+  id: string,
+): Promise<ActionResult<{ id: string }>> {
+  const userId = await currentUserId();
+  if (!userId) return fail("Unauthorized");
+
+  const deleted = await data.softDeleteThumbnail(userId, id);
+  if (!deleted) return fail("Not found");
+  return ok({ id });
+}

@@ -53,3 +53,14 @@ export async function updateMemoryAction(
   if (!item) return fail("Not found");
   return ok(item);
 }
+
+export async function deleteMemoryAction(
+  id: string,
+): Promise<ActionResult<{ id: string }>> {
+  const userId = await currentUserId();
+  if (!userId) return fail("Unauthorized");
+
+  const deleted = await data.softDeleteMemory(userId, id);
+  if (!deleted) return fail("Not found");
+  return ok({ id });
+}

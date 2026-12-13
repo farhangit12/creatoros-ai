@@ -6,6 +6,7 @@ export {
   listThumbnailsAction,
   getThumbnailAction,
   updateThumbnailAction,
+  deleteThumbnailAction,
 } from "./actions";
 
 export {

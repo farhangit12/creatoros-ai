@@ -68,3 +68,14 @@ export async function archiveProjectAction(
   if (!project) return fail("Not found");
   return ok(project);
 }
+
+export async function deleteProjectAction(
+  id: string,
+): Promise<ActionResult<{ id: string }>> {
+  const userId = await currentUserId();
+  if (!userId) return fail("Unauthorized");
+
+  const deleted = await data.softDeleteProject(userId, id);
+  if (!deleted) return fail("Not found");
+  return ok({ id });
+}

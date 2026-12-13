@@ -48,19 +48,23 @@ describe("content validation (Rule 7)", () => {
 });
 
 describe("content data — ownership (Rule 6)", () => {
-  it("getContent scopes by id AND userId", async () => {
+  it("getContent scopes by id AND userId, excluding deleted", async () => {
     contentItem.findFirst.mockResolvedValue(null);
     await data.getContent("user_1", "c_1");
     expect(contentItem.findFirst).toHaveBeenCalledWith({
-      where: { id: "c_1", userId: "user_1" },
+      where: { id: "c_1", userId: "user_1", deletedAt: null },
     });
   });
 
-  it("listContent filters by userId and caps results", async () => {
+  it("listContent filters by userId, excludes deleted, caps results", async () => {
     contentItem.findMany.mockResolvedValue([]);
     await data.listContent("user_1", { status: "draft" });
     const arg = contentItem.findMany.mock.calls[0][0];
-    expect(arg.where).toEqual({ userId: "user_1", status: "draft" });
+    expect(arg.where).toEqual({
+      userId: "user_1",
+      deletedAt: null,
+      status: "draft",
+    });
     expect(arg.take).toBe(50);
   });
 });

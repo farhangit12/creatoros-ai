@@ -5,14 +5,14 @@ import type {
   UpdateMemoryInput,
 } from "./types";
 
-// All queries scoped by userId (Rule 6). No delete yet — a soft-delete policy
-// (deletedAt column) is a deliberate later decision (Rule 0).
+// Scoped by userId AND deletedAt: null (Rule 6 + soft delete, Rule 0).
 const DEFAULT_LIMIT = 50;
 
 export function listMemory(userId: string, opts: ListMemoryInput = {}) {
   return prisma.memoryItem.findMany({
     where: {
       userId,
+      deletedAt: null,
       ...(opts.category ? { category: opts.category } : {}),
       ...(opts.pinned !== undefined ? { pinned: opts.pinned } : {}),
     },
@@ -22,7 +22,7 @@ export function listMemory(userId: string, opts: ListMemoryInput = {}) {
 }
 
 export function getMemory(userId: string, id: string) {
-  return prisma.memoryItem.findFirst({ where: { id, userId } });
+  return prisma.memoryItem.findFirst({ where: { id, userId, deletedAt: null } });
 }
 
 export function createMemory(userId: string, input: CreateMemoryInput) {
@@ -35,9 +35,17 @@ export async function updateMemory(
   input: UpdateMemoryInput,
 ) {
   const result = await prisma.memoryItem.updateMany({
-    where: { id, userId },
+    where: { id, userId, deletedAt: null },
     data: input,
   });
   if (result.count === 0) return null;
   return getMemory(userId, id);
+}
+
+export async function softDeleteMemory(userId: string, id: string) {
+  const result = await prisma.memoryItem.updateMany({
+    where: { id, userId, deletedAt: null },
+    data: { deletedAt: new Date() },
+  });
+  return result.count > 0;
 }

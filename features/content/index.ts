@@ -6,6 +6,7 @@ export {
   listContentAction,
   getContentAction,
   updateContentAction,
+  deleteContentAction,
 } from "./actions";
 
 export {

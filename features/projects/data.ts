@@ -5,25 +5,27 @@ import type {
   UpdateProjectInput,
 } from "./types";
 
-// Every query is scoped by userId — row-level ownership enforced in the query
-// (Rule 6). A row that isn't the caller's simply isn't found.
+// Every query is scoped by userId AND deletedAt: null — row-level ownership
+// (Rule 6) and soft delete (Rule 0). Operations never touch a deleted row.
 
 const DEFAULT_LIMIT = 50;
 
 export function listProjects(userId: string, opts: ListProjectsInput = {}) {
   return prisma.project.findMany({
-    where: { userId, ...(opts.status ? { status: opts.status } : {}) },
+    where: { userId, deletedAt: null, ...(opts.status ? { status: opts.status } : {}) },
     orderBy: { updatedAt: "desc" },
     take: opts.limit ?? DEFAULT_LIMIT, // row limit on every list query (Rule 18)
   });
 }
 
 export function getProject(userId: string, id: string) {
-  return prisma.project.findFirst({ where: { id, userId } });
+  return prisma.project.findFirst({ where: { id, userId, deletedAt: null } });
 }
 
 export async function userOwnsProject(userId: string, projectId: string) {
-  const count = await prisma.project.count({ where: { id: projectId, userId } });
+  const count = await prisma.project.count({
+    where: { id: projectId, userId, deletedAt: null },
+  });
   return count > 0;
 }
 
@@ -37,19 +39,28 @@ export async function updateProject(
   input: UpdateProjectInput,
 ) {
   const result = await prisma.project.updateMany({
-    where: { id, userId },
+    where: { id, userId, deletedAt: null },
     data: input,
   });
   if (result.count === 0) return null;
   return getProject(userId, id);
 }
 
-// Soft-delete: archive rather than destroy (Rule 0). Reversible via updateProject.
+// Archive = a reversible status (active/paused/archived), distinct from delete.
 export async function archiveProject(userId: string, id: string) {
   const result = await prisma.project.updateMany({
-    where: { id, userId },
+    where: { id, userId, deletedAt: null },
     data: { status: "archived" },
   });
   if (result.count === 0) return null;
   return getProject(userId, id);
+}
+
+// Soft delete (Rule 0): mark deletedAt; the row stays for recovery/audit.
+export async function softDeleteProject(userId: string, id: string) {
+  const result = await prisma.project.updateMany({
+    where: { id, userId, deletedAt: null },
+    data: { deletedAt: new Date() },
+  });
+  return result.count > 0;
 }

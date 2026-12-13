@@ -6,6 +6,7 @@ export {
   listScriptsAction,
   getScriptAction,
   updateScriptAction,
+  deleteScriptAction,
 } from "./actions";
 
 export {

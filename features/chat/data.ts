@@ -7,10 +7,9 @@ import type {
   UpdateConversationInput,
 } from "./types";
 
-// Conversations are scoped by userId. Messages have no userId of their own —
-// ownership is the parent conversation's, so every message op verifies the
-// caller owns the conversation first (Rule 6). Storage only; AI generation is
-// a later, gated concern.
+// Conversations are scoped by userId AND deletedAt: null. Messages have no userId
+// of their own — ownership is the parent conversation's, so every message op
+// verifies the caller owns a non-deleted conversation first (Rule 6, Rule 0).
 const CONV_LIMIT = 50;
 const MSG_LIMIT = 100;
 
@@ -19,14 +18,16 @@ export function listConversations(
   opts: ListConversationsInput = {},
 ) {
   return prisma.conversation.findMany({
-    where: { userId },
+    where: { userId, deletedAt: null },
     orderBy: { updatedAt: "desc" },
     take: opts.limit ?? CONV_LIMIT,
   });
 }
 
 export function getConversation(userId: string, id: string) {
-  return prisma.conversation.findFirst({ where: { id, userId } });
+  return prisma.conversation.findFirst({
+    where: { id, userId, deletedAt: null },
+  });
 }
 
 export function createConversation(
@@ -42,16 +43,24 @@ export async function updateConversation(
   input: UpdateConversationInput,
 ) {
   const result = await prisma.conversation.updateMany({
-    where: { id, userId },
+    where: { id, userId, deletedAt: null },
     data: input,
   });
   if (result.count === 0) return null;
   return getConversation(userId, id);
 }
 
+export async function softDeleteConversation(userId: string, id: string) {
+  const result = await prisma.conversation.updateMany({
+    where: { id, userId, deletedAt: null },
+    data: { deletedAt: new Date() },
+  });
+  return result.count > 0;
+}
+
 async function ownsConversation(userId: string, conversationId: string) {
   const count = await prisma.conversation.count({
-    where: { id: conversationId, userId },
+    where: { id: conversationId, userId, deletedAt: null },
   });
   return count > 0;
 }

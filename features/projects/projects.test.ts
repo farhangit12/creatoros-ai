@@ -63,20 +63,29 @@ describe("validation (Rule 7)", () => {
 });
 
 describe("data layer — ownership in the query (Rule 6)", () => {
-  it("getProject scopes by id AND userId", async () => {
+  it("getProject scopes by id AND userId, excluding deleted", async () => {
     project.findFirst.mockResolvedValue(null);
     await data.getProject("user_1", "proj_1");
     expect(project.findFirst).toHaveBeenCalledWith({
-      where: { id: "proj_1", userId: "user_1" },
+      where: { id: "proj_1", userId: "user_1", deletedAt: null },
     });
   });
 
-  it("listProjects filters by userId and caps the result (Rule 18)", async () => {
+  it("listProjects filters by userId, excludes deleted, caps the result (Rule 18)", async () => {
     project.findMany.mockResolvedValue([]);
     await data.listProjects("user_1");
     const arg = project.findMany.mock.calls[0][0];
-    expect(arg.where).toEqual({ userId: "user_1" });
+    expect(arg.where).toEqual({ userId: "user_1", deletedAt: null });
     expect(arg.take).toBe(50);
+  });
+
+  it("softDeleteProject marks deletedAt for the owner", async () => {
+    project.updateMany.mockResolvedValue({ count: 1 });
+    const result = await data.softDeleteProject("user_1", "proj_1");
+    const arg = project.updateMany.mock.calls[0][0];
+    expect(arg.where).toEqual({ id: "proj_1", userId: "user_1", deletedAt: null });
+    expect(arg.data.deletedAt).toBeInstanceOf(Date);
+    expect(result).toBe(true);
   });
 
   it("createProject injects the owner's userId", async () => {
@@ -87,11 +96,11 @@ describe("data layer — ownership in the query (Rule 6)", () => {
     });
   });
 
-  it("archiveProject soft-deletes via status and returns null when not owned", async () => {
+  it("archiveProject sets status and returns null when not owned", async () => {
     project.updateMany.mockResolvedValue({ count: 0 });
     const result = await data.archiveProject("user_1", "proj_x");
     expect(project.updateMany).toHaveBeenCalledWith({
-      where: { id: "proj_x", userId: "user_1" },
+      where: { id: "proj_x", userId: "user_1", deletedAt: null },
       data: { status: "archived" },
     });
     expect(result).toBeNull();

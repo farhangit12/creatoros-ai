@@ -7,6 +7,7 @@ export {
   getProjectAction,
   updateProjectAction,
   archiveProjectAction,
+  deleteProjectAction,
 } from "./actions";
 
 // Cross-feature ownership check (used by scripts/thumbnails to validate projectId).

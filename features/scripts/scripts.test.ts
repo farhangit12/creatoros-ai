@@ -36,11 +36,11 @@ describe("scripts validation (Rule 7)", () => {
 });
 
 describe("scripts data — ownership (Rule 6)", () => {
-  it("getScript scopes by id AND userId", async () => {
+  it("getScript scopes by id AND userId, excluding deleted", async () => {
     script.findFirst.mockResolvedValue(null);
     await data.getScript("user_1", "s_1");
     expect(script.findFirst).toHaveBeenCalledWith({
-      where: { id: "s_1", userId: "user_1" },
+      where: { id: "s_1", userId: "user_1", deletedAt: null },
     });
   });
 });

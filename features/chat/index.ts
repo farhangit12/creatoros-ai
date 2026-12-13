@@ -7,6 +7,7 @@ export {
   listConversationsAction,
   getConversationAction,
   updateConversationAction,
+  deleteConversationAction,
   addMessageAction,
   listMessagesAction,
 } from "./actions";

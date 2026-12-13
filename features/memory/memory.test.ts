@@ -44,20 +44,29 @@ describe("memory validation (Rule 7)", () => {
 });
 
 describe("memory data — ownership (Rule 6)", () => {
-  it("getMemory scopes by id AND userId", async () => {
+  it("getMemory scopes by id AND userId, excluding deleted", async () => {
     memoryItem.findFirst.mockResolvedValue(null);
     await data.getMemory("user_1", "m_1");
     expect(memoryItem.findFirst).toHaveBeenCalledWith({
-      where: { id: "m_1", userId: "user_1" },
+      where: { id: "m_1", userId: "user_1", deletedAt: null },
     });
   });
 
-  it("listMemory filters by userId and caps results", async () => {
+  it("listMemory filters by userId, excludes deleted, caps results", async () => {
     memoryItem.findMany.mockResolvedValue([]);
     await data.listMemory("user_1");
     const arg = memoryItem.findMany.mock.calls[0][0];
-    expect(arg.where).toEqual({ userId: "user_1" });
+    expect(arg.where).toEqual({ userId: "user_1", deletedAt: null });
     expect(arg.take).toBe(50);
+  });
+
+  it("softDeleteMemory marks deletedAt for the owner", async () => {
+    memoryItem.updateMany.mockResolvedValue({ count: 1 });
+    const result = await data.softDeleteMemory("user_1", "m_1");
+    const arg = memoryItem.updateMany.mock.calls[0][0];
+    expect(arg.where).toEqual({ id: "m_1", userId: "user_1", deletedAt: null });
+    expect(arg.data.deletedAt).toBeInstanceOf(Date);
+    expect(result).toBe(true);
   });
 });
 

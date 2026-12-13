@@ -36,11 +36,11 @@ describe("thumbnails validation (Rule 7)", () => {
 });
 
 describe("thumbnails data — ownership (Rule 6)", () => {
-  it("getThumbnail scopes by id AND userId", async () => {
+  it("getThumbnail scopes by id AND userId, excluding deleted", async () => {
     thumbnail.findFirst.mockResolvedValue(null);
     await data.getThumbnail("user_1", "t_1");
     expect(thumbnail.findFirst).toHaveBeenCalledWith({
-      where: { id: "t_1", userId: "user_1" },
+      where: { id: "t_1", userId: "user_1", deletedAt: null },
     });
   });
 });
