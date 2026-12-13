@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/client";
+import { pageArgs, toPage } from "@/lib/ds/pagination";
 import type {
   CreateFileInput,
   CreateFolderInput,
@@ -13,16 +14,18 @@ const DEFAULT_LIMIT = 50;
 
 // --- Folders ---
 
-export function listFolders(userId: string, opts: ListFoldersInput = {}) {
-  return prisma.folder.findMany({
+export async function listFolders(userId: string, opts: ListFoldersInput = {}) {
+  const limit = opts.limit ?? DEFAULT_LIMIT;
+  const rows = await prisma.folder.findMany({
     where: {
       userId,
       deletedAt: null,
       ...(opts.parentId ? { parentId: opts.parentId } : {}),
     },
-    orderBy: { name: "asc" },
-    take: opts.limit ?? DEFAULT_LIMIT,
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    ...pageArgs(limit, opts.cursor),
   });
+  return toPage(rows, limit);
 }
 
 export function getFolder(userId: string, id: string) {
@@ -63,16 +66,18 @@ export async function softDeleteFolder(userId: string, id: string) {
 
 // --- Files ---
 
-export function listFiles(userId: string, opts: ListFilesInput = {}) {
-  return prisma.file.findMany({
+export async function listFiles(userId: string, opts: ListFilesInput = {}) {
+  const limit = opts.limit ?? DEFAULT_LIMIT;
+  const rows = await prisma.file.findMany({
     where: {
       userId,
       deletedAt: null,
       ...(opts.folderId ? { folderId: opts.folderId } : {}),
     },
-    orderBy: { createdAt: "desc" },
-    take: opts.limit ?? DEFAULT_LIMIT,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    ...pageArgs(limit, opts.cursor),
   });
+  return toPage(rows, limit);
 }
 
 export function getFile(userId: string, id: string) {

@@ -29,17 +29,23 @@ export const addMessageSchema = z
 export type AddMessageInput = z.infer<typeof addMessageSchema>;
 
 export const listConversationsSchema = z
-  .object({ limit: z.number().int().min(1).max(100).optional() })
+  .object({ limit: z.number().int().min(1).max(100).optional(),
+    cursor: z.string().min(1).max(100).optional() })
   .strict();
 export type ListConversationsInput = z.infer<typeof listConversationsSchema>;
 
 export const listMessagesSchema = z
-  .object({ limit: z.number().int().min(1).max(200).optional() })
+  .object({ limit: z.number().int().min(1).max(200).optional(),
+    cursor: z.string().min(1).max(100).optional() })
   .strict();
 export type ListMessagesInput = z.infer<typeof listMessagesSchema>;
 
 // A user turn to be answered by the AI. Role is fixed server-side to "user".
 export const sendMessageSchema = z
-  .object({ content: z.string().trim().min(1).max(10000) })
+  .object({
+    content: z.string().trim().min(1).max(10000),
+    // Same key => same reply; makes client retries/double-clicks safe.
+    idempotencyKey: z.string().min(8).max(100).optional(),
+  })
   .strict();
 export type SendMessageInput = z.infer<typeof sendMessageSchema>;

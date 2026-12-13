@@ -82,3 +82,20 @@ describe("notifications actions — deny by default (Rule 8)", () => {
     expect(notification.deleteMany).not.toHaveBeenCalled();
   });
 });
+
+describe("notifications — cursor pagination", () => {
+  it("fetches limit+1 after the cursor, stays user-scoped, and returns the next cursor", async () => {
+    notification.findMany.mockResolvedValue([{ id: "n3" }, { id: "n2" }, { id: "n1" }]);
+    const page = await data.listNotifications("user_1", { limit: 2, cursor: "n4" });
+    const arg = notification.findMany.mock.calls[0][0];
+    expect(arg.where).toEqual({ userId: "user_1" });
+    expect(arg).toMatchObject({ take: 3, cursor: { id: "n4" }, skip: 1 });
+    expect(arg.orderBy).toEqual([{ createdAt: "desc" }, { id: "desc" }]); // deterministic order
+    expect(page).toEqual({ items: [{ id: "n3" }, { id: "n2" }], nextCursor: "n2" });
+  });
+
+  it("no next cursor on the last page", async () => {
+    notification.findMany.mockResolvedValue([{ id: "n1" }]);
+    expect((await data.listNotifications("user_1", { limit: 2 })).nextCursor).toBeNull();
+  });
+});

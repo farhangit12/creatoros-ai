@@ -4,6 +4,50 @@ All notable changes to this project will be documented here.
 
 ---
 
+# v0.6.0 (AI, agent, DSA & system-design layer) — 2026-12-13
+
+## Added
+
+- **DSA / system-design primitives** (`lib/ds`): LRU cache with TTL, token-bucket rate limiter,
+  bounded min-heap top-k + cosine similarity, cursor-pagination helper, idempotency (`runOnce`)
+- **AI core** (`lib/ai`): token estimate + sliding-window context + compaction (extractive summary),
+  overlap chunker, `Embedder` interface + hashing-trick fake, versioned prompt registry
+  (untrusted data in delimited blocks), guardrails (injection heuristics, PII/secret redaction,
+  output sanitising), timeout + capped retry, per-user semantic cache
+- **RAG + long-term memory** (`features/rag`): `DocumentChunk` store (userId-filtered, `Float[]`
+  embeddings, brute-force cosine over a bounded set), ingest/search/list/delete actions,
+  ingest rate limit; memory items are indexed on create/update and de-indexed on delete
+- **Retrieval evals** (`features/rag/eval*.ts`): hit-rate@k + MRR on a labelled synthetic set;
+  measured hit@3 = 0.91, MRR = 0.89 on the mock embedder, with regression floors in the test
+- **Agent framework** (`lib/agent`, `features/agent`): allow-listed tools with Zod schemas, bounded
+  plan→act→observe loop (step cap, per-call timeout, credit metering), human approval before any
+  risky tool (atomic claim, replay-safe), persisted `AgentRun`/`AgentStep` trace with PII redaction,
+  mock planner. Tools: `search_knowledge` (safe), `save_memory` (needs approval)
+- Schema (additive): `DocumentChunk`, `AgentRun`, `AgentStep`, `AgentRunStatus`
+- CSP + security-header module, Dependabot, CodeQL workflow
+
+## Changed
+
+- Chat `sendMessageAction`: per-user rate limit, optional idempotency key, injection-flagged input
+  gets no private context/cache, system prompt from the registry, retrieved excerpts marked
+  untrusted, token-budgeted history with compaction, retry+timeout, semantic cache, output sanitised
+- Cursor pagination (`{ items, nextCursor }`, deterministic order ending in `id`) on conversations,
+  messages, folders, files, notifications, images, videos, agent runs
+
+## Notes / not done (gated or out of scope)
+
+- 205 tests pass; lint, typecheck, build green — all on mocks, **no live DB or real model run**
+- Embeddings are lexical (hashing trick): no synonym/semantic understanding until a real embedder;
+  eval numbers describe the mock, not production quality
+- Agent planner is rule-based mock; no real LLM, streaming responses, or multi-agent orchestration
+- Rate limiter, semantic cache and idempotency are per-instance memory — move to Redis/DB before
+  multi-instance deployment
+- CSP still allows `'unsafe-inline'` scripts (nonce-based CSP needs dynamic rendering)
+- Not built: seed data, cursor pagination on remaining lists, background jobs/queues, PII/GDPR
+  export-delete, email, error tracking/metrics, live-DB integration tests, pgvector
+
+---
+
 # v0.5.0 (Full backend, mock providers) — 2026-12-13
 
 ## Added

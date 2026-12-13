@@ -1,19 +1,22 @@
 import { prisma } from "@/lib/db/client";
+import { pageArgs, toPage } from "@/lib/ds/pagination";
 import type { CreateNotificationInput, ListNotificationsInput } from "./types";
 
 // Notification has no deletedAt (transient, not user content worth retaining),
 // so delete is a hard delete with a narrow id + userId WHERE (Rule 0 compliant).
 const DEFAULT_LIMIT = 50;
 
-export function listNotifications(
+export async function listNotifications(
   userId: string,
   opts: ListNotificationsInput = {},
 ) {
-  return prisma.notification.findMany({
+  const limit = opts.limit ?? DEFAULT_LIMIT;
+  const rows = await prisma.notification.findMany({
     where: { userId, ...(opts.read !== undefined ? { read: opts.read } : {}) },
-    orderBy: { createdAt: "desc" },
-    take: opts.limit ?? DEFAULT_LIMIT,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    ...pageArgs(limit, opts.cursor),
   });
+  return toPage(rows, limit);
 }
 
 export function createNotification(

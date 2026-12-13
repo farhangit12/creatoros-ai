@@ -21,6 +21,7 @@ export const listFoldersSchema = z
   .object({
     parentId: id.optional(),
     limit: z.number().int().min(1).max(100).optional(),
+    cursor: z.string().min(1).max(100).optional(),
   })
   .strict();
 export type ListFoldersInput = z.infer<typeof listFoldersSchema>;
@@ -52,6 +53,7 @@ export const listFilesSchema = z
   .object({
     folderId: id.optional(),
     limit: z.number().int().min(1).max(100).optional(),
+    cursor: z.string().min(1).max(100).optional(),
   })
   .strict();
 export type ListFilesInput = z.infer<typeof listFilesSchema>;

@@ -125,3 +125,26 @@ No product module UI (Dashboard, etc.) yet — this phase is database + auth plu
   write it.
 - **Not yet built:** UI, migrations/live DB, real providers, RAG/memory retrieval, background jobs,
   rate limiting.
+
+
+---
+
+## Phase 3 — AI, agents & system-design layer
+
+- **Shared building blocks** (used by 2+ features): `lib/ds` (LRU/TTL, token bucket, top-k heap,
+  cursor pagination, idempotency), `lib/ai` (provider, embedder, tokens, chunker, prompts,
+  guardrails, resilience, semantic cache), `lib/agent` (loop + approval; pure, store injected).
+- **Chat request path:** rate limit → ownership check → injection check → (cache) → credit charge →
+  system prompt + retrieved excerpts (`<untrusted>`) + compacted history → provider with
+  timeout/retry → sanitise → store → cache. Failure refunds credits.
+- **Retrieval:** `features/rag` owns `DocumentChunk`. Every query filters `userId` in the store
+  query (Rule 27); ranking is a pure function shared with the eval harness. Scale limit: bounded
+  to the newest 2000 chunks per user; upgrade to pgvector + ANN when a real DB/embedder exist.
+- **Agents:** the planner is untrusted. Its output is schema-checked, tools come from an allow-list
+  (`features/agent/tools.ts`), tool input is re-validated, and side-effecting tools pause for human
+  approval. Approval is an atomic status transition so a replay cannot run the tool twice. Every
+  step is persisted (redacted) for tracing. Tools reach other features only via their public entry.
+- **Pagination:** cursor-based, `limit+1` fetch, order must end in `id`. Applied to the
+  high-volume lists; small bounded lists keep a plain `limit`.
+- **Known scale limits:** in-memory limiter/cache/idempotency are per instance (documented
+  `shortcut:` comments in code).

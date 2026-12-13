@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/client";
+import { pageArgs, toPage } from "@/lib/ds/pagination";
 import type {
   AddMessageInput,
   CreateConversationInput,
@@ -13,15 +14,17 @@ import type {
 const CONV_LIMIT = 50;
 const MSG_LIMIT = 100;
 
-export function listConversations(
+export async function listConversations(
   userId: string,
   opts: ListConversationsInput = {},
 ) {
-  return prisma.conversation.findMany({
+  const limit = opts.limit ?? CONV_LIMIT;
+  const rows = await prisma.conversation.findMany({
     where: { userId, deletedAt: null },
-    orderBy: { updatedAt: "desc" },
-    take: opts.limit ?? CONV_LIMIT,
+    orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+    ...pageArgs(limit, opts.cursor),
   });
+  return toPage(rows, limit);
 }
 
 export function getConversation(userId: string, id: string) {
@@ -80,11 +83,13 @@ export async function listMessages(
   opts: ListMessagesInput = {},
 ) {
   if (!(await ownsConversation(userId, conversationId))) return null;
-  return prisma.message.findMany({
+  const limit = opts.limit ?? MSG_LIMIT;
+  const rows = await prisma.message.findMany({
     where: { conversationId },
-    orderBy: { createdAt: "asc" },
-    take: opts.limit ?? MSG_LIMIT,
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    ...pageArgs(limit, opts.cursor),
   });
+  return toPage(rows, limit);
 }
 
 // Last `n` messages, oldest first — the context window sent to the AI provider.

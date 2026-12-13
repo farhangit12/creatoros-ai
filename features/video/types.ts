@@ -13,6 +13,7 @@ export const listVideosSchema = z
   .object({
     projectId: z.string().min(1).max(100).optional(),
     limit: z.number().int().min(1).max(100).optional(),
+    cursor: z.string().min(1).max(100).optional(),
   })
   .strict();
 export type ListVideosInput = z.infer<typeof listVideosSchema>;

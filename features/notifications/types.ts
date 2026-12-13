@@ -24,6 +24,7 @@ export const listNotificationsSchema = z
   .object({
     read: z.boolean().optional(),
     limit: z.number().int().min(1).max(100).optional(),
+    cursor: z.string().min(1).max(100).optional(),
   })
   .strict();
 export type ListNotificationsInput = z.infer<typeof listNotificationsSchema>;

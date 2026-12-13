@@ -83,3 +83,21 @@ describe("chat actions — deny by default (Rule 8)", () => {
     expect(conversation.count).not.toHaveBeenCalled();
   });
 });
+
+describe("chat — message cursor pagination (ownership first)", () => {
+  it("returns null without querying messages when the conversation isn't the caller's", async () => {
+    conversation.count.mockResolvedValue(0);
+    expect(await data.listMessages("intruder", "c1", { limit: 10 })).toBeNull();
+    expect(message.findMany).not.toHaveBeenCalled();
+  });
+
+  it("pages oldest-first with a stable id tiebreak", async () => {
+    conversation.count.mockResolvedValue(1);
+    message.findMany.mockResolvedValue([{ id: "a" }, { id: "b" }, { id: "c" }]);
+    const page = await data.listMessages("user_1", "c1", { limit: 2, cursor: "z" });
+    const arg = message.findMany.mock.calls[0][0];
+    expect(arg.orderBy).toEqual([{ createdAt: "asc" }, { id: "asc" }]);
+    expect(arg).toMatchObject({ take: 3, cursor: { id: "z" }, skip: 1 });
+    expect(page).toEqual({ items: [{ id: "a" }, { id: "b" }], nextCursor: "b" });
+  });
+});
