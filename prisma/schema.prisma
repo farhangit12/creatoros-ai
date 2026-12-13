@@ -28,6 +28,8 @@ model User {
   // CreatorOS domain
   projects         Project[]
   memoryItems      MemoryItem[]
+  documentChunks   DocumentChunk[]
+  agentRuns        AgentRun[]
   conversations    Conversation[]
   scripts          Script[]
   thumbnails       Thumbnail[]
@@ -473,4 +475,64 @@ model Notification {
   @@index([userId])
   @@index([userId, read])
   @@map("notification")
+}
+
+// Retrieval store (RAG + long-term memory). Embedding is a plain Float[]; cosine
+// similarity is computed in the app over a bounded, userId-filtered candidate set.
+// Upgrade path: pgvector column + ANN index once a real embedding model/DB exists.
+model DocumentChunk {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceType String // "document" | "memory"
+  sourceId   String // groups the chunks of one document / one memory item
+  title      String?
+  content    String
+  embedding  Float[]
+  createdAt  DateTime  @default(now())
+  deletedAt  DateTime?
+
+  @@index([userId, sourceType])
+  @@index([userId, sourceId])
+  @@map("document_chunk")
+}
+
+enum AgentRunStatus {
+  running
+  awaiting_approval
+  succeeded
+  failed
+  rejected
+}
+
+// One agent execution. Steps are the persisted trace (observability for
+// non-deterministic behaviour).
+model AgentRun {
+  id        String         @id @default(cuid())
+  userId    String
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal      String
+  status    AgentRunStatus @default(running)
+  result    String?
+  steps     AgentStep[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@index([userId, createdAt])
+  @@map("agent_run")
+}
+
+model AgentStep {
+  id        String   @id @default(cuid())
+  runId     String
+  run       AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  index     Int
+  kind      String // "tool_call" | "tool_result" | "approval" | "final" | "error"
+  tool      String?
+  input     Json?
+  output    String?
+  createdAt DateTime @default(now())
+
+  @@index([runId, index])
+  @@map("agent_step")
 }

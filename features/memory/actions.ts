@@ -1,6 +1,7 @@
 "use server";
 
 import { type ActionResult, currentUserId, fail, ok } from "@/lib/action";
+import { indexSource, removeSource } from "@/features/rag";
 import * as data from "./data";
 import { createMemorySchema, listMemorySchema, updateMemorySchema } from "./types";
 
@@ -13,7 +14,10 @@ export async function createMemoryAction(
   const parsed = createMemorySchema.safeParse(input);
   if (!parsed.success) return fail("Invalid input");
 
-  return ok(await data.createMemory(userId, parsed.data));
+  const item = await data.createMemory(userId, parsed.data);
+  // Long-term memory: make it retrievable by chat (see features/rag).
+  await indexSource(userId, "memory", item.id, item.title, `${item.title}\n${item.content}`);
+  return ok(item);
 }
 
 export async function listMemoryAction(
@@ -51,6 +55,7 @@ export async function updateMemoryAction(
 
   const item = await data.updateMemory(userId, id, parsed.data);
   if (!item) return fail("Not found");
+  await indexSource(userId, "memory", item.id, item.title, `${item.title}\n${item.content}`);
   return ok(item);
 }
 
@@ -62,5 +67,6 @@ export async function deleteMemoryAction(
 
   const deleted = await data.softDeleteMemory(userId, id);
   if (!deleted) return fail("Not found");
+  await removeSource(userId, id);
   return ok({ id });
 }
