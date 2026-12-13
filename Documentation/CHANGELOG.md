@@ -4,6 +4,26 @@ All notable changes to this project will be documented here.
 
 ---
 
+# v0.3.0 (Rules & Phase-1 start) — 2026-12-13
+
+## Added
+
+- Engineering & Security Rules in `CLAUDE.md` (Rule 0 data-safety, vertical slices,
+  security/performance/quality/AI-phase rules; target OWASP ASVS L2 + OWASP LLM Top 10)
+- `features/README.md` documenting the vertical-slice convention for the 16 modules
+- `/api/health` liveness endpoint (public, no DB) + test
+
+## Changed
+
+- `proxy.ts`: `/api/health` added to public paths
+
+## Notes
+
+- Still deferred/gated: authenticated UI design, live DB + migrations, deployment, AI, billing
+- Phase-1 continues one slice at a time, verified before the next
+
+---
+
 # v0.2.0 (Foundation) — 2026-12-13
 
 ## Added

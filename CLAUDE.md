@@ -103,6 +103,82 @@ incomplete.
 **Dependency/MCP discipline**: Only add a package or MCP server for a concrete, immediate need in
 the current module/phase — no speculative additions.
 
+## Engineering & Security Rules
+
+These extend the Development Rules above. Target bar: **OWASP ASVS L2** for app code and the
+**OWASP Top 10 for LLM Applications** once the AI phase begins. (Adapted for this stack from the
+Disha Advisory AI repo's rule set; Disha-specific items — Oracle, Clerk, Groq, DPDP, Python
+toolchain — were intentionally not carried over.)
+
+### RULE 0 — Never delete or damage data without explicit confirmation
+Overrides every other instruction, including a direct request, in **every** environment (dev/test
+included). Destructive = `DROP`/`TRUNCATE`/`DELETE`/`UPDATE` without a narrow `WHERE`, Prisma
+migrations that drop/rename, `prisma migrate reset`, deleting storage/uploads, `rm -rf`,
+`git reset --hard`, `git clean`, `git push --force`, deleting branches, or any code path that does
+these. Before acting: **stop and re-confirm** (even if asked), state exactly what is lost (table/env
++ row count from a read-only count first), show backup status, and wait for a clear yes **to that
+specific action**. Never chain a destructive step into a larger command. In app code: prefer **soft
+delete** (`deletedAt`); every `delete`/`update` filters by `userId` (or narrower); migrations are
+**additive by default** — a destructive one needs its own commit + explicit approval. Tests never
+run against real data.
+
+### Architecture — vertical slices
+1. Organize the authenticated app **by feature, not by layer**: `features/<module>/` owns its
+   components, server actions / route handlers, data access, types, and tests in one folder. The
+   preserved landing page (`sections/`, `components/`) and shared plumbing (`lib/`) stay as they are.
+2. A feature calls another feature only through its **public entry** (`index.ts` / a service), never
+   by reaching into its internals.
+3. Abstract only what will actually swap — **AI provider, file storage, payments** — behind a small
+   interface with a **fake** for tests. No heavy DI container.
+4. Code moves to `shared/` / `lib/` only when **2+ features** need it. No speculative shared code.
+5. Removing a feature = deleting its folder + one mount line.
+
+### Security
+6. **Row-level ownership, enforced in the query** — every read/write on user data filters by
+   `userId`; checked in code + query, never in a prompt. Return **404, not 403** for another user's
+   object.
+7. **Validate every input at the boundary** with Zod — reject unknown fields, limits on every field;
+   bad input → 400, never silently fixed.
+8. **Deny by default** — every route/action requires a signed-in user unless explicitly public.
+9. **Responses leak nothing** — no stack traces, SQL, paths, or submitted values; errors carry a
+   message + request id only.
+10. **No raw SQL string-building** — use Prisma's query builder; `$queryRaw` only with parameters.
+11. **Money is Decimal, never float** — amounts come from server records, never browser totals;
+    payment actions need an **idempotency key + audit record**.
+12. **Secrets** only from env → validated settings (`lib/env.ts`); never in code, logs, or URLs.
+    Random IDs/tokens via Node `crypto`, never `Math.random`; compare tokens timing-safe.
+13. **Outbound calls** HTTPS only, with a **timeout + capped retries**; treat every response as
+    untrusted; no fetching user/model-supplied URLs without an allow-list (SSRF).
+14. **Model output is untrusted** (AI phase) — never becomes SQL/shell/path/URL/HTML without
+    validation; tool calls checked against an allow-list; user/document text can't override system
+    rules (prompt injection).
+15. **Logs hold no PII** — log security events with a request id; structured; never bodies, tokens,
+    or personal data.
+
+### Performance
+16. **Pick the structure for how it's read** — key lookups via `Map`/`Set`/object, not list scans;
+    build lookup tables once at module load, not per request.
+17. **Do work once** — no repeated queries/calcs per request; cache pure results, shared data with a
+    TTL (cache key includes `userId` for per-user data).
+18. **Database** — one round trip where possible; **no N+1** (Prisma `include`/`select`); select only
+    needed columns; index every `WHERE`/`JOIN` column; a **row limit on every list query**.
+19. **Small payloads** — return only needed fields, paginate lists, **stream** long responses, never
+    log large objects.
+20. **Measure before optimizing** — don't trade readability for speed without a measurement.
+
+### Quality
+21. **Simplest code that works** — plain functions, clear names, explicit types; no clever one-liners
+    or premature abstraction.
+22. **"Done" means** lint + tests pass **and** the report lists: inputs & limits, who may call it,
+    what it logs, and a test for each security check (esp. ownership).
+23. **Never invent content/numbers/outcomes** — mock data is clearly marked mock.
+
+### AI phase (gated — not until unlocked)
+24. **Provider behind an interface + a fake** so tests need no keys/network.
+25. **Evals from day one** — a retrieval/answer test set (hit-rate@k, MRR for RAG) before shipping.
+26. **Token budget per call** + usage metering recorded per request; never add model calls casually.
+27. **Retrieval is access-filtered** — private/user content filtered by `userId` in the store query.
+
 ## Commands
 
 ```bash

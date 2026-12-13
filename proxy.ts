@@ -6,6 +6,7 @@ const PUBLIC_PATHS = ["/", "/login", "/signup"];
 function isPublicPath(pathname: string) {
   if (PUBLIC_PATHS.includes(pathname)) return true;
   if (pathname.startsWith("/api/auth")) return true;
+  if (pathname === "/api/health") return true;
   return false;
 }
 
