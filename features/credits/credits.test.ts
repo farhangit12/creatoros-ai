@@ -1,37 +1,23 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
 const { creditUsage, getSession } = vi.hoisted(() => ({
-  creditUsage: { upsert: vi.fn() },
+  creditUsage: { upsert: vi.fn(), updateMany: vi.fn() },
   getSession: vi.fn(),
 }));
 
 vi.mock("@/lib/db/client", () => ({ prisma: { creditUsage } }));
 vi.mock("@/lib/auth/session", () => ({ getCurrentSession: () => getSession() }));
 
-import { recordUsageSchema } from "./types";
 import * as data from "./data";
-import { recordUsageAction } from "./actions";
+import * as actions from "./actions";
 
 beforeEach(() => {
   creditUsage.upsert.mockReset();
+  creditUsage.updateMany.mockReset();
   getSession.mockReset();
 });
 
-describe("credits validation (Rule 7)", () => {
-  it("rejects zero/negative/unknown-field amounts", () => {
-    expect(recordUsageSchema.safeParse({ amount: 0 }).success).toBe(false);
-    expect(recordUsageSchema.safeParse({ amount: -5 }).success).toBe(false);
-    expect(recordUsageSchema.safeParse({ amount: 1, evil: 1 }).success).toBe(
-      false,
-    );
-  });
-
-  it("accepts a positive integer", () => {
-    expect(recordUsageSchema.safeParse({ amount: 10 }).success).toBe(true);
-  });
-});
-
-describe("credits data — ownership (Rule 6)", () => {
+describe("credits data — ownership + metering (Rule 6/11/26)", () => {
   it("getCreditUsage upserts the caller's own row", async () => {
     creditUsage.upsert.mockResolvedValue({ userId: "user_1" });
     await data.getCreditUsage("user_1");
@@ -42,22 +28,47 @@ describe("credits data — ownership (Rule 6)", () => {
     });
   });
 
-  it("recordUsage increments used for the caller", async () => {
-    creditUsage.upsert.mockResolvedValue({ userId: "user_1", used: 10 });
-    await data.recordUsage("user_1", 10);
-    expect(creditUsage.upsert).toHaveBeenCalledWith({
-      where: { userId: "user_1" },
-      update: { used: { increment: 10 } },
-      create: { userId: "user_1", used: 10 },
+  it("consumeCredits spends with an optimistic lock on `used`", async () => {
+    creditUsage.upsert.mockResolvedValue({ used: 100, total: 5000 });
+    creditUsage.updateMany.mockResolvedValue({ count: 1 });
+    expect(await data.consumeCredits("user_1", 10)).toBe(true);
+    expect(creditUsage.updateMany).toHaveBeenCalledWith({
+      where: { userId: "user_1", used: 100 },
+      data: { used: { increment: 10 } },
     });
+  });
+
+  it("consumeCredits refuses to overspend and does not write", async () => {
+    creditUsage.upsert.mockResolvedValue({ used: 4995, total: 5000 });
+    expect(await data.consumeCredits("user_1", 10)).toBe(false);
+    expect(creditUsage.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("consumeCredits fails when a concurrent request changed `used`", async () => {
+    creditUsage.upsert.mockResolvedValue({ used: 100, total: 5000 });
+    creditUsage.updateMany.mockResolvedValue({ count: 0 });
+    expect(await data.consumeCredits("user_1", 10)).toBe(false);
+  });
+
+  it("refundCredits floors at zero", async () => {
+    creditUsage.upsert.mockResolvedValue({ used: 3, total: 5000 });
+    creditUsage.updateMany.mockResolvedValue({ count: 1 });
+    await data.refundCredits("user_1", 10);
+    expect(creditUsage.updateMany.mock.calls[0][0].data).toEqual({ used: 0 });
   });
 });
 
-describe("credits actions — deny by default (Rule 8)", () => {
-  it("refuses with no session", async () => {
+describe("credits actions", () => {
+  it("exposes no client action that can change usage", () => {
+    expect(Object.keys(actions)).toEqual(["getCreditUsageAction"]);
+  });
+
+  it("getCreditUsageAction refuses with no session (Rule 8)", async () => {
     getSession.mockResolvedValue(null);
-    const result = await recordUsageAction({ amount: 10 });
-    expect(result).toEqual({ ok: false, error: "Unauthorized" });
+    expect(await actions.getCreditUsageAction()).toEqual({
+      ok: false,
+      error: "Unauthorized",
+    });
     expect(creditUsage.upsert).not.toHaveBeenCalled();
   });
 });

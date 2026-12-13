@@ -86,3 +86,18 @@ export async function listMessages(
     take: opts.limit ?? MSG_LIMIT,
   });
 }
+
+// Last `n` messages, oldest first — the context window sent to the AI provider.
+export async function recentMessages(
+  userId: string,
+  conversationId: string,
+  n: number,
+) {
+  if (!(await ownsConversation(userId, conversationId))) return null;
+  const rows = await prisma.message.findMany({
+    where: { conversationId },
+    orderBy: { createdAt: "desc" },
+    take: n,
+  });
+  return rows.reverse();
+}

@@ -1,12 +1,15 @@
 "use server";
 
 import { type ActionResult, currentUserId, fail, ok } from "@/lib/action";
+import { consumeCredits, refundCredits } from "@/features/credits";
 import { userOwnsProject } from "@/features/projects";
+import { CREDIT_COST, getAiProvider, isHttpsUrl } from "@/lib/ai/provider";
 import * as data from "./data";
 import { createVideoSchema, listVideosSchema } from "./types";
 
-// Records the request only (status stays "pending"). Real generation is gated
-// behind an AI provider key — see the provider layer.
+// Generates through the AI provider (currently the MOCK fake — placeholder
+// clip, no real model) and meters credits server-side. Credits are spent
+// before the call and refunded if generation fails.
 export async function createVideoAction(
   input: unknown,
 ): Promise<ActionResult<Awaited<ReturnType<typeof data.createVideo>>>> {
@@ -20,7 +23,29 @@ export async function createVideoAction(
     return fail("Invalid project");
   }
 
-  return ok(await data.createVideo(userId, parsed.data));
+  if (!(await consumeCredits(userId, CREDIT_COST.video))) {
+    return fail("Insufficient credits");
+  }
+
+  let videoId: string | undefined;
+  try {
+    const video = await data.createVideo(userId, parsed.data);
+    videoId = video.id;
+    const { url, durationSec } = await getAiProvider().generateVideo({
+      prompt: parsed.data.prompt,
+    });
+    if (!isHttpsUrl(url)) throw new Error("bad provider url");
+    const done = await data.finishVideo(userId, video.id, "ready", {
+      url,
+      durationSec,
+    });
+    if (!done) throw new Error("video vanished");
+    return ok(done);
+  } catch {
+    await refundCredits(userId, CREDIT_COST.video);
+    if (videoId) await data.finishVideo(userId, videoId, "failed");
+    return fail("Generation failed");
+  }
 }
 
 export async function listVideosAction(

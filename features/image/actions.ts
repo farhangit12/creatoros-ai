@@ -1,12 +1,15 @@
 "use server";
 
 import { type ActionResult, currentUserId, fail, ok } from "@/lib/action";
+import { consumeCredits, refundCredits } from "@/features/credits";
 import { userOwnsProject } from "@/features/projects";
+import { CREDIT_COST, getAiProvider, isHttpsUrl } from "@/lib/ai/provider";
 import * as data from "./data";
 import { createImageSchema, listImagesSchema } from "./types";
 
-// Records the request only (status stays "pending"). Real generation is gated
-// behind an AI provider key — see the provider layer.
+// Generates through the AI provider (currently the MOCK fake — placeholder
+// image, no real model) and meters credits server-side. Credits are spent
+// before the call and refunded if generation fails.
 export async function createImageAction(
   input: unknown,
 ): Promise<ActionResult<Awaited<ReturnType<typeof data.createImage>>>> {
@@ -20,7 +23,27 @@ export async function createImageAction(
     return fail("Invalid project");
   }
 
-  return ok(await data.createImage(userId, parsed.data));
+  if (!(await consumeCredits(userId, CREDIT_COST.image))) {
+    return fail("Insufficient credits");
+  }
+
+  let imageId: string | undefined;
+  try {
+    const image = await data.createImage(userId, parsed.data);
+    imageId = image.id;
+    const { url } = await getAiProvider().generateImage({
+      prompt: parsed.data.prompt,
+      style: parsed.data.style,
+    });
+    if (!isHttpsUrl(url)) throw new Error("bad provider url");
+    const done = await data.finishImage(userId, image.id, "ready", { url });
+    if (!done) throw new Error("image vanished");
+    return ok(done);
+  } catch {
+    await refundCredits(userId, CREDIT_COST.image);
+    if (imageId) await data.finishImage(userId, imageId, "failed");
+    return fail("Generation failed");
+  }
 }
 
 export async function listImagesAction(

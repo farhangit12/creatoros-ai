@@ -37,3 +37,9 @@ export const listMessagesSchema = z
   .object({ limit: z.number().int().min(1).max(200).optional() })
   .strict();
 export type ListMessagesInput = z.infer<typeof listMessagesSchema>;
+
+// A user turn to be answered by the AI. Role is fixed server-side to "user".
+export const sendMessageSchema = z
+  .object({ content: z.string().trim().min(1).max(10000) })
+  .strict();
+export type SendMessageInput = z.infer<typeof sendMessageSchema>;

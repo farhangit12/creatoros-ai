@@ -1,5 +1,5 @@
-// Public entry for the chat (AI Chat) feature (Rule 2). Storage only — the AI
-// generation layer is added later, behind a provider interface (Rule 24).
+// Public entry for the chat (AI Chat) feature (Rule 2). Replies come from the
+// AI provider interface (currently the mock fake — Rule 24).
 export type { ActionResult } from "@/lib/action";
 
 export {
@@ -10,6 +10,7 @@ export {
   deleteConversationAction,
   addMessageAction,
   listMessagesAction,
+  sendMessageAction,
 } from "./actions";
 
 export {
@@ -19,10 +20,12 @@ export {
   addMessageSchema,
   listConversationsSchema,
   listMessagesSchema,
+  sendMessageSchema,
   type MessageRole,
   type CreateConversationInput,
   type UpdateConversationInput,
   type AddMessageInput,
   type ListConversationsInput,
   type ListMessagesInput,
+  type SendMessageInput,
 } from "./types";

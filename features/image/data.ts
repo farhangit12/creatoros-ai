@@ -31,3 +31,18 @@ export async function softDeleteImage(userId: string, id: string) {
   });
   return result.count > 0;
 }
+
+// Server-side only (never a client action): records the generation outcome.
+export async function finishImage(
+  userId: string,
+  id: string,
+  status: "ready" | "failed",
+  result: { url?: string } = {},
+) {
+  const done = await prisma.imageAsset.updateMany({
+    where: { id, userId, deletedAt: null },
+    data: { status, ...result },
+  });
+  if (done.count === 0) return null;
+  return getImage(userId, id);
+}

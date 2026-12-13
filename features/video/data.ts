@@ -31,3 +31,18 @@ export async function softDeleteVideo(userId: string, id: string) {
   });
   return result.count > 0;
 }
+
+// Server-side only (never a client action): records the generation outcome.
+export async function finishVideo(
+  userId: string,
+  id: string,
+  status: "ready" | "failed",
+  result: { url?: string, durationSec?: number } = {},
+) {
+  const done = await prisma.videoAsset.updateMany({
+    where: { id, userId, deletedAt: null },
+    data: { status, ...result },
+  });
+  if (done.count === 0) return null;
+  return getVideo(userId, id);
+}
