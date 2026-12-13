@@ -4,6 +4,28 @@ All notable changes to this project will be documented here.
 
 ---
 
+# v0.2.0 (Foundation) — 2026-12-13
+
+## Added
+
+- Prisma domain model for V1: Project, MemoryItem, Conversation/Message, Script,
+  Thumbnail, ContentItem, CreditUsage — each owned by `userId` (row-level ownership)
+- Baseline security headers (HSTS, X-Content-Type-Options, X-Frame-Options,
+  Referrer-Policy, Permissions-Policy) in `next.config.ts`
+- CI workflow (`.github/workflows/ci.yml`): install → prisma generate → lint → test → build
+
+## Changed
+
+- Replaced default `create-next-app` metadata with CreatorOS AI title/description
+- CLAUDE.md: corrected stale testing/commands notes; documented current state
+
+## Notes
+
+- Deferred to the UI phase: Content-Security-Policy (must match real asset sources),
+  error boundaries / not-found pages, rate-limit storage wiring for serverless.
+
+---
+
 # v0.1.0 (Sprint 1)
 
 ## Added

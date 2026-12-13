@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    # Non-secret placeholders: lib/env.ts validates env at import, so lint/test/build
+    # need these present. Real secrets live in the deployment env, never here.
+    env:
+      DATABASE_URL: postgresql://user:password@localhost:5432/creatoros?schema=public
+      BETTER_AUTH_SECRET: ci_placeholder_secret_0123456789abcdef0123456789abcdef
+      BETTER_AUTH_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

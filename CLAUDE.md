@@ -11,6 +11,14 @@ predates this rebuild. It is preserved as working functionality and may be refin
 appropriate, but it must not dictate the architecture, module boundaries, data model, backend,
 authentication, or infrastructure of the authenticated SaaS application.
 
+**Current state** (what exists today, beyond the landing page): a backend foundation —
+Better-Auth email/password (`lib/auth/`), Prisma + Neon (`lib/db/`), env validation (`lib/env.ts`),
+audit logging (`lib/audit/`), route-protection middleware (`proxy.ts`) — plus the full V1 Prisma
+domain model (`prisma/schema.prisma`: Project, MemoryItem, Conversation/Message, Script, Thumbnail,
+ContentItem, CreditUsage, each owned by a `userId`), baseline security headers (`next.config.ts`),
+and CI (`.github/workflows/ci.yml`). The authenticated UI (design system, app shell, module screens)
+is not yet built — that is the next phase.
+
 ## Product Scope (Authoritative)
 
 The authenticated CreatorOS AI application consists of 16 core modules:
@@ -76,9 +84,9 @@ placeholder values as env vars are introduced.
 **Testing**: Vitest + React Testing Library for unit/component tests. Playwright for E2E tests. Per
 `Documentation/TECHNICAL_BLUEPRINT.md`, the testing strategy also covers integration, API,
 authentication, and authorization tests, and critical flows (sign up, login, logout, create project,
-send AI message, upload file, generate content, save content, billing) must have E2E coverage. Neither
-Vitest nor Playwright is installed yet (see Commands below) — set up as part of the first module's
-implementation, not deferred. New functionality must ship with tests before being marked complete.
+send AI message, upload file, generate content, save content, billing) must have E2E coverage. Vitest
+and Playwright are installed and configured (see Commands below). New functionality must ship with
+tests before being marked complete.
 
 **Documentation**: Update `Documentation/ARCHITECTURE.md` and `Documentation/CHANGELOG.md` as part of
 completing each phase/module, not after the fact. `Documentation/TECHNICAL_BLUEPRINT.md` is the
@@ -98,14 +106,19 @@ the current module/phase — no speculative additions.
 ## Commands
 
 ```bash
-npm run dev      # start dev server (localhost:3000)
-npm run build    # production build
-npm start        # run production build
-npm run lint     # eslint (flat config, eslint-config-next core-web-vitals + typescript)
+npm run dev        # start dev server (localhost:3000)
+npm run build      # production build
+npm start          # run production build
+npm run lint       # eslint (flat config, eslint-config-next core-web-vitals + typescript)
+npm test           # vitest run (unit / component / integration)
+npm run test:watch # vitest watch mode
+npm run test:e2e   # playwright e2e
+npx prisma generate  # emit the Prisma client to app/generated/prisma (after schema changes)
 ```
 
-No test runner is installed yet. Per Development Rules above, unit/component tests will use Vitest +
-React Testing Library and E2E tests will use Playwright once set up.
+Vitest + React Testing Library (unit/component/integration) and Playwright (E2E) are installed and
+configured. Commands that load `lib/env.ts` (build, prisma, server) require `.env.local` — copy
+`.env.example` and fill in placeholders for local work.
 
 ## Landing Page (Preserved Marketing Surface)
 
