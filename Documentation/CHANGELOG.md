@@ -12,6 +12,9 @@ All notable changes to this project will be documented here.
   security/performance/quality/AI-phase rules; target OWASP ASVS L2 + OWASP LLM Top 10)
 - `features/README.md` documenting the vertical-slice convention for the 16 modules
 - `/api/health` liveness endpoint (public, no DB) + test
+- **Projects** module (first vertical slice, backend only — no UI): `features/projects/`
+  with Zod-validated inputs, ownership enforced in every query, archive-as-soft-delete,
+  and tests on fakes (validation, ownership, deny-by-default, not-found) — 13 tests
 
 ## Changed
 
