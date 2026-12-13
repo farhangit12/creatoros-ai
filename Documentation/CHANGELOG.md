@@ -4,6 +4,31 @@ All notable changes to this project will be documented here.
 
 ---
 
+# v0.4.0 (Backend slices) — 2026-12-13
+
+## Added
+
+- Shared action plumbing `lib/action.ts` (`ActionResult`, `ok`/`fail`, `currentUserId`)
+- Backend vertical slices (no UI, tested on fakes — validation, ownership, deny-by-default):
+  - `features/memory` — MemoryItem CRUD (no delete yet)
+  - `features/content` — ContentItem (Content Planner): platform/status/schedule
+  - `features/credits` — CreditUsage metering (getCreditUsage, recordUsage)
+  - `features/scripts` — Script Studio, with cross-feature project-ownership check
+  - `features/thumbnails` — Thumbnail Studio, same project-ownership check
+  - `features/chat` — Conversation + Message storage, message ownership via conversation
+
+## Changed
+
+- `features/projects`: use shared `lib/action.ts`; export `userOwnsProject` for cross-feature checks
+
+## Notes
+
+- 62 tests pass; lint + build green. Still on fakes — live DB (Neon) and all keys deferred to the end
+- No hard-delete paths yet (soft-delete policy + `deletedAt` is a later decision — Rule 0)
+- AI generation and real billing (Polar) remain gated
+
+---
+
 # v0.3.0 (Rules & Phase-1 start) — 2026-12-13
 
 ## Added

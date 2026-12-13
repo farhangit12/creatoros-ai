@@ -22,6 +22,11 @@ export function getProject(userId: string, id: string) {
   return prisma.project.findFirst({ where: { id, userId } });
 }
 
+export async function userOwnsProject(userId: string, projectId: string) {
+  const count = await prisma.project.count({ where: { id: projectId, userId } });
+  return count > 0;
+}
+
 export function createProject(userId: string, input: CreateProjectInput) {
   return prisma.project.create({ data: { ...input, userId } });
 }

@@ -1,12 +1,16 @@
 // Public entry for the projects feature. Other features/UI import only from here (Rule 2).
+export type { ActionResult } from "@/lib/action";
+
 export {
   createProjectAction,
   listProjectsAction,
   getProjectAction,
   updateProjectAction,
   archiveProjectAction,
-  type ActionResult,
 } from "./actions";
+
+// Cross-feature ownership check (used by scripts/thumbnails to validate projectId).
+export { userOwnsProject } from "./data";
 
 export {
   projectStatusSchema,
