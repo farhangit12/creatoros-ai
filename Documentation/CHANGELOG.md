@@ -4,28 +4,41 @@ All notable changes to this project will be documented here.
 
 ---
 
-# v0.4.0 (Backend slices) — 2026-12-13
+# v0.5.0 (Full backend, mock providers) — 2026-12-13
 
 ## Added
 
 - Shared action plumbing `lib/action.ts` (`ActionResult`, `ok`/`fail`, `currentUserId`)
-- Backend vertical slices (no UI, tested on fakes — validation, ownership, deny-by-default):
-  - `features/memory` — MemoryItem CRUD (no delete yet)
-  - `features/content` — ContentItem (Content Planner): platform/status/schedule
-  - `features/credits` — CreditUsage metering (getCreditUsage, recordUsage)
-  - `features/scripts` — Script Studio, with cross-feature project-ownership check
-  - `features/thumbnails` — Thumbnail Studio, same project-ownership check
-  - `features/chat` — Conversation + Message storage, message ownership via conversation
+- Schema (additive): `deletedAt` on user-content models; new models `Profile`, `Folder`, `File`,
+  `ImageAsset`, `VideoAsset`, `Template`, `Workflow`, `WorkflowRun`, `AnalyticsRecord`,
+  `Notification` + enums. **No migration created/applied yet** (needs a real Neon `DATABASE_URL`).
+- Backend vertical slices under `features/` (no UI; validated with Zod, ownership enforced in the
+  query, deny-by-default, tested on fakes): projects, memory, content, scripts, thumbnails, chat,
+  credits, files (folders + file metadata), templates (own + public system reads), notifications,
+  image, video, automation (workflows + pending runs), settings (profile), analytics (append-only
+  metrics + bounded summary), dashboard (read-only counts + credit snapshot)
+- Provider layer with fakes and a single swap point each: `lib/ai` (text/image/video),
+  `lib/storage`, `lib/payments` (idempotent checkout)
+- Chat `sendMessageAction`, `createImageAction`, `createVideoAction` generate through the **MOCK**
+  AI provider with server-side credit metering (spend first, refund on failure, https-only provider
+  URLs, per-call output cap)
+- `/api/health` liveness endpoint (public, no DB)
 
 ## Changed
 
-- `features/projects`: use shared `lib/action.ts`; export `userOwnsProject` for cross-feature checks
+- Soft delete (`deletedAt`) on all user content; every query filters `deletedAt: null`
+- Credits: removed the client-callable `recordUsageAction` (a user could set their own usage).
+  Spending is now server-only `consumeCredits` (optimistic lock on `used`) / `refundCredits`
 
-## Notes
+## Notes / not done (gated)
 
-- 62 tests pass; lint + build green. Still on fakes — live DB (Neon) and all keys deferred to the end
-- No hard-delete paths yet (soft-delete policy + `deletedAt` is a later decision — Rule 0)
-- AI generation and real billing (Polar) remain gated
+- 131 tests pass; lint, typecheck, build green — all against mocks, **no live DB run**
+- All AI output is placeholder (`[MOCK AI REPLY]`, placehold.co image); no real model, no RAG,
+  no embeddings/retrieval, no memory-into-prompt logic
+- No real file upload/storage, workflow executor, platform analytics sync, or billing (no Polar
+  integration exists in the repo despite earlier mention)
+- Template system seeds, rate limiting, and background jobs not built
+- Credit check is optimistic-lock, not a DB transaction; revisit with billing
 
 ---
 

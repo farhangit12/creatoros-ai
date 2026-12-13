@@ -102,3 +102,26 @@ No product module UI (Dashboard, etc.) yet — this phase is database + auth plu
 - `lib/auth/auth.integration.test.ts` — real signup/login/logout flow against Prisma + Postgres.
   Written against Better-Auth's documented server API, but **unverified** — auto-skips until
   `DATABASE_URL` points at a real, migrated database.
+
+
+---
+
+## Phase 2 — Backend vertical slices (no UI)
+
+- **Layout:** `features/<module>/{types,data,actions,index}.ts + test`. `index.ts` is the only
+  import surface between features (e.g. image/video/scripts/thumbnails call
+  `userOwnsProject` from `@/features/projects`; chat/image/video call
+  `consumeCredits`/`refundCredits` from `@/features/credits`).
+  Documented exception: `features/dashboard/data.ts` reads other tables directly (counts only).
+- **Server actions** return `ActionResult<T>` (`lib/action.ts`); errors are a short message only.
+  Unknown/other-user objects return "Not found" (never a 403).
+- **Ownership:** every query filters `userId` (+ `deletedAt: null`); child rows without a `userId`
+  (messages, workflow runs) are checked through their parent. Templates are the one public-read
+  exception (system rows); mutations stay own-only.
+- **Deletes:** soft delete everywhere except `Notification` (narrow `id + userId` hard delete).
+- **Providers** (`lib/ai`, `lib/storage`, `lib/payments`): interface + fake + one swap function.
+  Fakes are flagged `isMock`. Provider output is untrusted (https-URL check, length cap).
+- **Metering:** credit costs are server constants (`CREDIT_COST`); clients can read usage but never
+  write it.
+- **Not yet built:** UI, migrations/live DB, real providers, RAG/memory retrieval, background jobs,
+  rate limiting.
