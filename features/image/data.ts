@@ -1,0 +1,33 @@
+import { prisma } from "@/lib/db/client";
+import type { CreateImageInput, ListImagesInput } from "./types";
+
+// Scoped by userId AND deletedAt: null (Rule 6 + soft delete, Rule 0).
+const DEFAULT_LIMIT = 50;
+
+export function listImages(userId: string, opts: ListImagesInput = {}) {
+  return prisma.imageAsset.findMany({
+    where: {
+      userId,
+      deletedAt: null,
+      ...(opts.projectId ? { projectId: opts.projectId } : {}),
+    },
+    orderBy: { createdAt: "desc" },
+    take: opts.limit ?? DEFAULT_LIMIT,
+  });
+}
+
+export function getImage(userId: string, id: string) {
+  return prisma.imageAsset.findFirst({ where: { id, userId, deletedAt: null } });
+}
+
+export function createImage(userId: string, input: CreateImageInput) {
+  return prisma.imageAsset.create({ data: { ...input, userId } });
+}
+
+export async function softDeleteImage(userId: string, id: string) {
+  const result = await prisma.imageAsset.updateMany({
+    where: { id, userId, deletedAt: null },
+    data: { deletedAt: new Date() },
+  });
+  return result.count > 0;
+}
